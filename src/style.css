@@ -346,3 +346,25 @@ h1,h2,h3,.big,.dt b,.kg,.trow .strong,.vh .strong,.pcbig,.mini b,.count b{font-f
 .tile .pc i{width:15px;height:15px;font-size:10px}
 .trow2 .stl{font-size:12px}
 .tile .strong{font-size:14.5px}
+/* 2.2 · Pendientes y Comprar */
+.nav .in{grid-template-columns:repeat(6,1fr)}
+.nav button{font-size:10.5px}
+.nav svg{width:38px;padding:3px 8px}
+.trow3{align-items:flex-start;padding:12px 14px;transition:opacity .22s,transform .22s}
+.trow3 .cb{margin-top:1px;border-color:#B6C3E2;background:#fff}
+.trow3 .cb:active{background:var(--ok);border-color:var(--ok)}
+.trow3 .cb:active svg{stroke:#fff}
+.lrow.gone{opacity:0;transform:translateX(24px)}
+.lrow.gone .cb{background:var(--ok);border-color:var(--ok)} .lrow.gone .cb svg{stroke:#fff}
+.lm p.wrap{white-space:normal;overflow:visible}
+.late{color:var(--bad);font-weight:800}
+.donel{display:grid;gap:6px;margin-top:8px;max-height:60vh;overflow:auto}
+.donel button{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--sky);text-align:left;font-weight:700}
+.donel span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.donel small{color:var(--mut);font-size:12px}
+.donel b{color:var(--blue);font-size:13px}
+.toast.act{display:flex;align-items:center;gap:14px;white-space:nowrap}
+.toast.act span{overflow:hidden;text-overflow:ellipsis}
+.toast.act button{color:var(--sun);font-weight:800;font-size:15px}
+.buy{font-size:12.5px;font-weight:700;color:var(--blue);margin-top:4px}
+.toast{bottom:calc(150px + var(--safe-b))}

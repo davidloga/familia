@@ -170,8 +170,9 @@
       '<div class="trow2">' + pcChip(ageDays(lw.w.fecha), lw.w.g) + (st ? '<span class="stl s-' + st.level + '">' + (st.level === 'ok' ? 'Va de lujo' : esc(st.title)) + '</span>' : '') + '</div>' : '<p class="mut sm">Sin pesadas</p>') + '</div>';
     var vd = nv ? days(today(), nv.cita ? nv.cita.fecha : nv.due) : null;
     h += '<div class="tile" data-act="go" data-v="vacunas"><p class="lbl">Vacunas</p>' + (nv ? '<p class="big">' + (vd > 0 ? vd + '<small>días</small>' : 'Ya') + '</p><p class="sm strong">' + esc(nv.g.label) + ' · ' + plural(nv.g.vacs.length, 'vacuna', 'vacunas') + '</p><p class="mut sm">' + (nv.cita ? 'Cita ' + fd(nv.cita.fecha) + (nv.cita.d.hora ? ', ' + esc(nv.cita.d.hora) : '') : 'Desde el ' + fd(nv.due)) + '</p>' : '<p class="mut sm">Al día</p>') + '</div>';
-    h += '<div class="tile" data-act="go" data-v="diario"><p class="lbl">Tratamiento</p>' + (tr.length ? tr.slice(0, 2).map(function (t) { return '<p class="strong">' + esc(t.d.nombre.replace(/\s*\(.*\)/, '')) + '</p><p class="mut sm">' + esc(t.d.pauta || '') + '</p>'; }).join('') : '<p class="mut sm">Ninguno ahora</p>') + '</div>';
-    h += '<div class="tile" data-act="go" data-v="diario"><p class="lbl">Pendiente</p>' + (pend.length ? '<p class="big">' + pend.length + '</p><p class="mut sm one">' + esc(pend[0].d.texto) + '</p>' : '<p class="mut sm">Nada pendiente, ¡qué gloria!</p>') + '</div></div>';
+    h += '<div class="tile"' + (tr.length ? ' data-act="editDiario" data-id="' + tr[0].id + '"' : '') + '><p class="lbl">Tratamiento</p>' + (tr.length ? tr.slice(0, 2).map(function (t) { return '<p class="strong">' + esc(t.d.nombre.replace(/\s*\(.*\)/, '')) + '</p><p class="mut sm">' + esc(t.d.pauta || '') + '</p>'; }).join('') : '<p class="mut sm">Ninguno ahora</p>') + '</div>';
+    var buy = live('compra').filter(function (x) { return !x.d.hecho; }).length;
+    h += '<div class="tile" data-act="go" data-v="' + (pend.length || !buy ? 'pendientes' : 'comprar') + '"><p class="lbl">Pendiente</p>' + (pend.length ? '<p class="big">' + pend.length + '</p><p class="mut sm one">' + esc(pend[0].d.texto) + '</p>' : '<p class="mut sm">Nada pendiente, ¡qué gloria!</p>') + (buy ? '<p class="buy">🛒 ' + buy + ' para comprar</p>' : '') + '</div></div>';
     return h + '</div>';
   }
   function gainText(a, b) {
@@ -334,23 +335,38 @@
   }
 
   /* ---------- DIARIO ---------- */
-  var DTYPES = { tratamiento: 'Tratamiento', nota: 'Nota', pendiente: 'Pendiente' };
-  function vDiario() {
-    var f = S.seg.diario;
-    var h = head('Diario', 'Tratamientos, notas y cosas pendientes', '<button class="add" data-act="addDiario" aria-label="Añadir">' + ICON.plus + '</button>') + seg('diario', [['todo', 'Todo'], ['tratamiento', 'Tratamientos'], ['nota', 'Notas'], ['pendiente', 'Pendientes']]) + '<div class="stack">';
-    var list = S.recs.filter(function (r) { return !r.borrado && DTYPES[r.tipo] && (f === 'todo' || r.tipo === f); });
-    if (!list.length) return h + empty('Aquí no hay ná todavía.', 'addDiario', 'Añadir') + '</div>';
-    list.sort(function (a, b) {
-      var pa = a.tipo === 'pendiente' && !a.d.hecho, pb = b.tipo === 'pendiente' && !b.d.hecho; if (pa !== pb) return pa ? -1 : 1;
-      return (b.fecha || '') < (a.fecha || '') ? -1 : (b.fecha || '') > (a.fecha || '') ? 1 : (b.creado < a.creado ? -1 : 1);
-    });
-    return h + list.map(function (r) {
-      var d = r.d, act = r.tipo === 'tratamiento' && activeTreat().indexOf(r) >= 0;
-      var body = r.tipo === 'tratamiento' ? '<p class="strong">' + esc(d.nombre) + (act ? ' <span class="tag sm">En curso</span>' : '') + '</p><p class="mut">' + esc(d.pauta || '') + '</p><p class="mut sm">' + (d.desde ? 'Desde el ' + fd(d.desde) : '') + (d.hasta ? ' hasta el ' + fd(d.hasta) : '') + '</p>' + (d.notas ? '<p class="note">' + esc(d.notas) + '</p>' : '')
-        : r.tipo === 'pendiente' ? '<div class="todo"><button class="cb' + (d.hecho ? ' on' : '') + '" data-act="toggleTodo" data-id="' + r.id + '" data-stop aria-label="Hecho">' + ICON.check + '</button><div><p class="' + (d.hecho ? 'struck' : 'strong') + '">' + esc(d.texto) + '</p>' + (d.limite ? '<p class="mut sm">Para el ' + fd(d.limite) + '</p>' : '') + '</div></div>'
-        : '<p class="txt">' + esc(d.texto) + '</p>';
-      return '<div class="card dr t-' + r.tipo + '" data-act="editDiario" data-id="' + r.id + '"><div class="lbl">' + DTYPES[r.tipo] + (r.fecha ? ' · ' + fd(r.fecha) : '') + by(r) + '</div>' + body + '</div>';
-    }).join('') + '</div>';
+  /* ---------- PENDIENTES y COMPRAR: al marcar desaparece, con Deshacer ---------- */
+  var DTYPES = { tratamiento: 'Tratamiento', nota: 'Nota', pendiente: 'Pendiente', compra: 'Para comprar' };
+  var TODO = {
+    pendiente: { title: 'Pendientes', sub: 'Lo que hay que hacer', add: 'addPend', empty: 'Nada pendiente, ¡qué gloria!', doneMsg: 'Hecho', doneList: 'Hechos hace poco' },
+    compra: { title: 'Para comprar', sub: 'Cosas que le hacen falta a Noah', add: 'addCompra', empty: 'No le falta de ná.', doneMsg: 'Comprado', doneList: 'Comprado hace poco' }
+  };
+  function todoView(kind) {
+    var cfg = TODO[kind], all = live(kind), open = all.filter(function (r) { return !r.d.hecho; }), done = all.filter(function (r) { return r.d.hecho; });
+    open.sort(function (a, b) { var x = a.d.limite || '9', y = b.d.limite || '9'; return x !== y ? (x < y ? -1 : 1) : ((a.creado || '') < (b.creado || '') ? -1 : 1); });
+    var h = head(cfg.title, cfg.sub, '<button class="add" data-act="' + cfg.add + '" aria-label="Añadir">' + ICON.plus + '</button>');
+    h += open.length ? '<div class="list">' + open.map(function (r) {
+      var late = r.d.limite && r.d.limite < today();
+      return '<div class="lrow trow3" data-act="editDiario" data-id="' + r.id + '"><button class="cb" data-act="doneTodo" data-id="' + r.id + '" aria-label="' + cfg.doneMsg + '">' + ICON.check + '</button><div class="lm"><p class="strong wrap">' + esc(r.d.texto) + '</p>' +
+        ((r.d.limite || r.d.nota || r.autor) ? '<p class="mut sm">' + [r.d.limite ? '<span class="' + (late ? 'late' : '') + '">Para el ' + fd(r.d.limite) + '</span>' : '', r.d.nota ? esc(r.d.nota) : '', r.autor ? esc(r.autor) : ''].filter(Boolean).join(' · ') + '</p>' : '') + '</div></div>';
+    }).join('') + '</div>' : empty(cfg.empty, cfg.add, 'Añadir');
+    if (done.length) h += '<button class="link" data-act="doneList" data-k="' + kind + '">Ver ' + cfg.doneList.toLowerCase() + ' (' + done.length + ')</button>';
+    return h;
+  }
+  function vPend() { return todoView('pendiente'); }
+  function vComprar() { return todoView('compra'); }
+  function markDone(id, el) {
+    var r = byId(id); if (!r) return;
+    var row = el && el.closest('.lrow'); if (row) row.classList.add('gone');
+    setTimeout(function () {
+      save(Object.assign({}, r, { d: Object.assign({}, r.d, { hecho: true, hechoEn: new Date().toISOString() }) }));
+      toast('«' + r.d.texto + '» ' + (r.tipo === 'compra' ? 'comprado' : 'hecho'), 'Deshacer', function () { var c = byId(id); save(Object.assign({}, c, { d: Object.assign({}, c.d, { hecho: false, hechoEn: '' }) })); });
+    }, row ? 220 : 0);
+  }
+  function doneSheet(kind) {
+    var list = live(kind).filter(function (r) { return r.d.hecho; }).sort(function (a, b) { return (a.d.hechoEn || a.mod || '') < (b.d.hechoEn || b.mod || '') ? 1 : -1; }).slice(0, 40);
+    openSheet('<div class="sheetf"><h2>' + TODO[kind].doneList + '</h2><p class="mut sm">Toca uno para devolverlo a la lista.</p><div class="donel">' +
+      list.map(function (r) { return '<button data-act="undoTodo" data-id="' + r.id + '"><span>' + esc(r.d.texto) + '</span><small>' + (r.d.hechoEn ? fd(r.d.hechoEn.slice(0, 10)) : '') + '</small><b>Recuperar</b></button>'; }).join('') + '</div></div>');
   }
 
   /* ---------- formularios ---------- */
@@ -427,11 +443,12 @@
     r = r || { tipo: tipo, fecha: today(), d: {} };
     var f = tipo === 'tratamiento' ? fld('text', 'nombre', 'Medicamento', r.d.nombre, { req: 1 }) + fld('text', 'pauta', 'Cómo se da', r.d.pauta, { ph: '2 gotas al día' }) + '<div class="two">' + fld('date', 'desde', 'Desde', r.d.desde || today()) + fld('date', 'hasta', 'Hasta', r.d.hasta) + '</div>' + fld('area', 'notas', 'Notas', r.d.notas, { rows: 2 })
       : tipo === 'pendiente' ? fld('area', 'texto', 'Qué hay que hacer', r.d.texto, { rows: 2 }) + fld('date', 'limite', 'Para cuándo (opcional)', r.d.limite)
+      : tipo === 'compra' ? fld('text', 'texto', 'Qué hay que comprar', r.d.texto, { ph: 'Pañales talla 1, body 1-3 meses…', req: 1 }) + fld('text', 'nota', 'Nota (opcional)', r.d.nota, { ph: 'Marca, tienda, talla…' })
       : fld('date', 'fecha', 'Día', r.fecha) + fld('area', 'texto', 'Nota', r.d.texto, { rows: 5 });
     form(DTYPES[tipo], f, r.id ? r : null, function (o) {
       delete o._all;
       if (tipo === 'tratamiento') { if (!need(o.nombre, 'Pon el medicamento')) return; save(Object.assign({}, r, { fecha: o.desde || r.fecha, d: o }), '¡Apuntao!'); }
-      else { if (!need(o.texto, 'Escribe algo')) return; save(Object.assign({}, r, { fecha: o.fecha || r.fecha, d: Object.assign({}, r.d, { texto: o.texto, limite: o.limite }) }), '¡Apuntao!'); }
+      else { if (!need(o.texto, 'Escribe algo')) return; save(Object.assign({}, r, { fecha: o.fecha || r.fecha, d: Object.assign({}, r.d, { texto: o.texto, limite: o.limite, nota: o.nota }) }), '¡Apuntao!'); }
     });
   }
   function perfilForm() {
@@ -496,10 +513,12 @@
     requestAnimationFrame(function () { layer.classList.add('open'); });
   }
   function closeSheet() { layer.classList.remove('open'); layer.innerHTML = ''; }
-  function toast(m) {
+  function toast(m, act, fn) {
     document.querySelectorAll('.toast').forEach(function (t) { t.remove(); });
-    var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t);
-    setTimeout(function () { t.classList.add('out'); setTimeout(function () { t.remove(); }, 400); }, 2600);
+    var t = document.createElement('div'); t.className = 'toast' + (act ? ' act' : ''); var sp = document.createElement('span'); sp.textContent = m; t.appendChild(sp);
+    if (act) { var b = document.createElement('button'); b.textContent = act; b.onclick = function () { fn(); t.remove(); }; t.appendChild(b); }
+    document.body.appendChild(t);
+    setTimeout(function () { t.classList.add('out'); setTimeout(function () { t.remove(); }, 400); }, act ? 5000 : 2600);
   }
 
   /* ---------- acciones ---------- */
@@ -509,7 +528,7 @@
     close: closeSheet,
     settings: settings, perfil: perfilForm, import: importSheet,
     photo: function () { $('#phin').click(); },
-    fab: function () { openSheet('<div class="sheetf"><h2>¿Qué apuntamos?</h2><div class="fabg">' + [['addPeso', '⚖️', 'Pesada farmacia'], ['addCons', '🩺', 'Medidas consulta'], ['addCita', '📅', 'Cita'], ['newD', '📝', 'Nota', 'nota'], ['newD', '✅', 'Pendiente', 'pendiente'], ['addVacExtra', '💉', 'Vacuna']].map(function (x) { return '<button data-act="' + x[0] + '"' + (x[3] ? ' data-t="' + x[3] + '"' : '') + '><i>' + x[1] + '</i>' + x[2] + '</button>'; }).join('') + '</div></div>'); },
+    fab: function () { openSheet('<div class="sheetf"><h2>¿Qué apuntamos?</h2><div class="fabg">' + [['addPeso', '⚖️', 'Pesada farmacia'], ['addCons', '🩺', 'Medidas consulta'], ['addCita', '📅', 'Cita'], ['newD', '✅', 'Pendiente', 'pendiente'], ['newD', '🛍️', 'Para comprar', 'compra'], ['addVacExtra', '💉', 'Vacuna']].map(function (x) { return '<button data-act="' + x[0] + '"' + (x[3] ? ' data-t="' + x[3] + '"' : '') + '><i>' + x[1] + '</i>' + x[2] + '</button>'; }).join('') + '</div></div>'); },
     reload: function () { closeSheet(); toast('Actualizando…'); refresh().then(function () { toast('Al día'); }); },
     logout: function () { if (!confirm('¿Cerrar sesión en este móvil?')) return; API.signOut(); location.reload(); },
     addCita: function () { citaForm(); }, editCita: function (d) { citaForm(byId(d.id)); },
@@ -519,7 +538,9 @@
     addCons: function () { consForm(); }, editCons: function (d) { consForm(byId(d.id)); },
     vacGroup: function (d) { vacGroupSheet(d.k); }, markVac: function (d) { vacForm(d.k); },
     addVacExtra: function () { vacForm(''); }, editVac: function (d) { var r = byId(d.id); vacForm(r.d.grupo, r); },
-    addDiario: function () { diarioForm(null, S.seg.diario !== 'todo' ? S.seg.diario : null); }, newD: function (d) { diarioForm(null, d.t); },
+    addPend: function () { diarioForm(null, 'pendiente'); }, addCompra: function () { diarioForm(null, 'compra'); }, newD: function (d) { diarioForm(null, d.t); },
+    doneTodo: function (d, el) { markDone(d.id, el); }, doneList: function (d) { doneSheet(d.k); },
+    undoTodo: function (d, el) { var r = byId(d.id); if (!r) return; el.remove(); save(Object.assign({}, r, { d: Object.assign({}, r.d, { hecho: false, hechoEn: '' }) }), '«' + r.d.texto + '» ha vuelto a la lista'); },
     editDiario: function (d) { diarioForm(byId(d.id)); },
     toggleTodo: function (d) { var r = byId(d.id); save(Object.assign({}, r, { d: Object.assign({}, r.d, { hecho: !r.d.hecho }) }), r.d.hecho ? 'Pendiente otra vez' : '¡Hecho, una cosa menos!'); },
     pcInfo: function (d) {
@@ -563,7 +584,7 @@
   });
 
   /* ---------- render ---------- */
-  var VIEWS = { home: vHome, citas: vCitas, peso: vPeso, vacunas: vVacunas, diario: vDiario };
+  var VIEWS = { home: vHome, citas: vCitas, peso: vPeso, vacunas: vVacunas, pendientes: vPend, comprar: vComprar };
   function render() {
     if (!S.ready) return;
     app.innerHTML = '<button id="sync" class="sync" data-act="sync" hidden></button>' + VIEWS[S.view]();
