@@ -376,54 +376,63 @@
   function persona(rol) { return live('persona').filter(function (r) { return r.d.rol === rol; }).sort(function (a, b) { return (a.mod || a.creado) < (b.mod || b.creado) ? -1 : 1; }).pop(); }
   function cadInfo(f) {
     if (!f) return null; var n = days(today(), f);
-    if (n < 0) return { cls: 'bad', txt: 'Caducado desde el ' + fd(f) };
-    if (n <= 90) return { cls: 'warn', txt: 'Caduca en ' + plural(n, 'día', 'días') + ' (' + fd(f) + ')' };
-    return { cls: 'ok', txt: 'Vigente hasta el ' + fd(f) };
+    if (n < 0) return { cls: 'c-bad', txt: 'Caducado desde el ' + fd(f) };
+    if (n <= 90) return { cls: 'c-warn', txt: 'Caduca en ' + plural(n, 'día', 'días') + ' (' + fd(f) + ')' };
+    return { cls: 'c-ok', txt: 'Vigente hasta el ' + fd(f) };
   }
-  function famAlert() { return ROLES.some(function (x) { var p = persona(x[0]), c = p && cadInfo(p.d.caducidad); return c && c.cls !== 'ok'; }); }
+  var DOCS = [{ k: 'dni', n: 'DNI / NIE', cad: 'caducidad', doc: 'doc' }, { k: 'pas', n: 'Pasaporte', cad: 'pasCad', doc: 'docPas' }];
+  function famAlert() { return ROLES.some(function (x) { var p = persona(x[0]); return p && DOCS.some(function (D) { var c = cadInfo(p.d[D.cad]); return c && c.cls !== 'c-ok'; }); }); }
   function vFamilia() {
-    var h = '<header class="top"><div><button class="back" data-act="go" data-v="home">‹ Inicio</button><h1>Datos familiares</h1><p>DNI y papeles de los tres, siempre a mano</p></div></header><div class="stack">';
+    var h = '<header class="top"><div><button class="back" data-act="go" data-v="home">‹ Inicio</button><h1>Datos familiares</h1><p>DNI y pasaporte de los tres, siempre a mano</p></div></header><div class="stack">';
     ROLES.forEach(function (x) {
       var p = persona(x[0]), d = p ? p.d : {}, c = cadInfo(d.caducidad), doc = d.doc;
       var name = d.nombre || (x[0] === 'noah' ? (perfil().nombre || 'Noah') : x[1]);
       h += '<div class="card fam"><div class="famh"><span class="av">' + x[2] + '</span><div class="lm"><p class="lbl">' + x[1] + '</p><p class="ttl">' + esc(name) + '</p></div><button class="btn sm ghost" data-act="famEdit" data-r="' + x[0] + '">' + (p ? 'Editar' : 'Rellenar') + '</button></div>';
-      if (d.dni) h += '<button class="dni" data-act="copy" data-v="' + esc(d.dni) + '"><span class="mut sm">DNI / NIE</span><b>' + esc(d.dni) + '</b><i>Copiar</i></button>';
-      if (c) h += '<p class="cad ' + c.cls + '">' + c.txt + '</p>';
+      DOCS.forEach(function (D) {
+        var num = d[D.k], c = cadInfo(d[D.cad]), doc = d[D.doc];
+        if (!num && !c && !doc) return;
+        h += '<div class="docb"><p class="lbl">' + D.n + '</p>' + (num ? '<button class="dni" data-act="copy" data-v="' + esc(num) + '"><b>' + esc(num) + '</b><i>Copiar</i></button>' : '') + (c ? '<p class="cad ' + c.cls + '">' + c.txt + '</p>' : '') +
+          '<div class="row2">' + (doc ? '<button class="btn sm" data-act="docGet" data-r="' + x[0] + '" data-k="' + D.doc + '">⬇︎ Descargar ' + (/pdf/.test(doc.mime) ? 'PDF' : 'foto') + '</button><button class="btn sm ghost" data-act="docUp" data-r="' + x[0] + '" data-k="' + D.doc + '">Cambiar</button>'
+          : '<button class="btn sm ghost" data-act="docUp" data-r="' + x[0] + '" data-k="' + D.doc + '">⬆︎ Subir ' + (D.k === 'dni' ? 'DNI' : 'pasaporte') + ' (PDF o foto)</button>') + '</div>' +
+          (doc ? '<p class="mut sm">' + esc(doc.nombre) + ' · ' + Math.max(1, Math.round(doc.size / 1024)) + ' KB · subido por ' + esc(doc.autor || '—') + '</p>' : '') + '</div>';
+      });
+      var miss = DOCS.filter(function (D) { return !d[D.k] && !d[D.cad] && !d[D.doc]; });
+      if (miss.length) h += '<div class="row2">' + miss.map(function (D) { return '<button class="btn sm ghost" data-act="docUp" data-r="' + x[0] + '" data-k="' + D.doc + '">⬆︎ Subir ' + (D.k === 'dni' ? 'DNI' : 'pasaporte') + '</button>'; }).join('') + '</div>';
       if (d.notas) h += '<p class="note">' + esc(d.notas) + '</p>';
-      h += '<div class="row2">' + (doc ? '<button class="btn sm" data-act="docGet" data-r="' + x[0] + '">⬇︎ Descargar ' + (/pdf/.test(doc.mime) ? 'PDF' : 'foto') + '</button><button class="btn sm ghost" data-act="docUp" data-r="' + x[0] + '">Cambiar</button>'
-        : '<button class="btn sm ghost" data-act="docUp" data-r="' + x[0] + '">⬆︎ Subir DNI (PDF o foto)</button>') + '</div>' +
-        (doc ? '<p class="mut sm">' + esc(doc.nombre) + ' · ' + Math.round(doc.size / 1024) + ' KB · subido por ' + esc(doc.autor || '—') + '</p>' : '') + '</div>';
+      h += '</div>';
     });
     return h + '<p class="foot">Todo esto se guarda solo en vuestro Google Drive (el archivo «Noah APP · datos»), nunca en la web. Lo veis Sara y tú.</p></div>';
   }
   function famForm(rol) {
     var x = ROLES.find(function (r) { return r[0] === rol; }), p = persona(rol), d = p ? p.d : {};
-    form(x[1], fld('text', 'nombre', 'Nombre y apellidos', d.nombre || (rol === 'noah' ? perfil().nombre || 'Noah' : '')) + '<div class="two">' + fld('text', 'dni', 'DNI / NIE', d.dni, { ph: '12345678A' }) + fld('date', 'caducidad', 'Caduca el', d.caducidad) + '</div>' +
-      fld('area', 'notas', 'Notas (opcional)', d.notas, { rows: 2, ph: 'Pasaporte, otros datos…' }), p || null, function (o) {
-      delete o._all; o.dni = (o.dni || '').toUpperCase().replace(/\s+/g, '');
+    form(x[1], fld('text', 'nombre', 'Nombre y apellidos', d.nombre || (rol === 'noah' ? perfil().nombre || 'Noah' : '')) + '<div class="two">' + fld('text', 'dni', 'DNI / NIE', d.dni, { ph: '12345678A' }) + fld('date', 'caducidad', 'DNI caduca el', d.caducidad) + '</div>' +
+      '<div class="two">' + fld('text', 'pas', 'Pasaporte (opcional)', d.pas, { ph: 'PAA123456' }) + fld('date', 'pasCad', 'Pasaporte caduca el', d.pasCad) + '</div>' +
+      fld('area', 'notas', 'Notas (opcional)', d.notas, { rows: 2, ph: 'Otros datos…' }), p || null, function (o) {
+      delete o._all; o.dni = (o.dni || '').toUpperCase().replace(/\s+/g, ''); o.pas = (o.pas || '').toUpperCase().replace(/\s+/g, '');
       save(Object.assign({}, p || { tipo: 'persona', fecha: today() }, { d: Object.assign({}, d, o, { rol: rol }) }), '¡Apuntao!');
     }, { noDelete: true });
   }
   var docIn = document.createElement('input'); docIn.type = 'file'; docIn.accept = 'application/pdf,image/*'; docIn.hidden = true; document.body.appendChild(docIn);
-  var docRol = '';
+  var docRol = '', docKey = 'doc';
   docIn.addEventListener('change', function () {
     var f = docIn.files && docIn.files[0]; docIn.value = ''; if (!f) return;
     if (f.size > 4 * 1024 * 1024) return toast('Ese archivo pesa demasiado (máximo 4 MB)');
     if (navigator.onLine === false) return toast('Hace falta conexión para subir el documento');
     var fr = new FileReader();
     fr.onload = function () {
-      var b64 = String(fr.result).split(',')[1] || '', p = persona(docRol), old = p && p.d.doc;
+      var b64 = String(fr.result).split(',')[1] || '', p = persona(docRol), key = docKey, old = p && p.d[key];
       toast('Subiendo ' + f.name + '…');
       API.saveDoc(b64).then(function (ref) {
         var doc = { tab: ref.tab, sheetId: ref.sheetId, nombre: f.name, mime: f.type || 'application/pdf', size: f.size, autor: (S.me && S.me.name) || '', fecha: today() };
-        save(Object.assign({}, p || { tipo: 'persona', fecha: today() }, { d: Object.assign({}, p ? p.d : {}, { rol: docRol, doc: doc }) }), 'Documento guardado');
+        var nd = Object.assign({}, p ? p.d : {}, { rol: docRol }); nd[key] = doc;
+        save(Object.assign({}, p || { tipo: 'persona', fecha: today() }, { d: nd }), 'Documento guardado');
         if (old && old.sheetId != null) API.deleteDoc(old.sheetId);
       }).catch(function (e) { if (e.auth) return reauth(); toast('No se ha podido subir: ' + e.message); });
     };
     fr.readAsDataURL(f);
   });
-  function docGet(rol) {
-    var p = persona(rol), doc = p && p.d.doc; if (!doc) return;
+  function docGet(rol, key) {
+    var p = persona(rol), doc = p && p.d[key || 'doc']; if (!doc) return;
     toast('Descargando…');
     API.readDoc(doc.tab).then(function (b64) {
       if (!b64) throw new Error('El documento está vacío');
@@ -609,8 +618,8 @@
     addVacExtra: function () { vacForm(''); }, editVac: function (d) { var r = byId(d.id); vacForm(r.d.grupo, r); },
     familia: function () { ACT.go({ v: 'familia' }); },
     famEdit: function (d) { famForm(d.r); },
-    docUp: function (d) { docRol = d.r; docIn.click(); },
-    docGet: function (d) { docGet(d.r); },
+    docUp: function (d) { docRol = d.r; docKey = d.k || 'doc'; docIn.click(); },
+    docGet: function (d) { docGet(d.r, d.k); },
     copy: function (d) { (navigator.clipboard ? navigator.clipboard.writeText(d.v) : Promise.reject()).then(function () { toast('Copiado: ' + d.v); }).catch(function () { toast(d.v); }); },
     addPend: function () { diarioForm(null, 'pendiente'); }, addCompra: function () { diarioForm(null, 'compra'); }, newD: function (d) { diarioForm(null, d.t); },
     doneTodo: function (d, el) { markDone(d.id, el); }, doneList: function (d) { doneSheet(d.k); },

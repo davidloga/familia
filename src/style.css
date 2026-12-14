@@ -383,6 +383,11 @@ h1,h2,h3,.big,.dt b,.kg,.trow .strong,.vh .strong,.pcbig,.mini b,.count b{font-f
 .dni i{font-style:normal;color:var(--blue);font-weight:700;font-size:13px}
 .dni.sub b{font-size:15px}
 .cad{margin-top:8px;font-size:13.5px;font-weight:800;padding:6px 10px;border-radius:10px;display:inline-block}
-.cad.ok{background:#DDF5EA;color:var(--ok)} .cad.warn{background:#FFF3C4;color:#8A6400} .cad.bad{background:#FCE6EA;color:var(--bad)}
+.cad.c-ok{background:#DDF5EA;color:var(--ok)} .cad.c-warn{background:#FFF3C4;color:#8A6400} .cad.c-bad{background:#FCE6EA;color:var(--bad)}
 .fam .row2{margin-top:10px}
 .fam > .mut.sm{margin-top:6px}
+.docb{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.docb .lbl{margin-bottom:4px}
+.docb .dni{margin-top:2px}
+.docb .row2{margin-top:8px}
+.docb > .mut.sm{margin-top:6px}
