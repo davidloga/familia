@@ -368,3 +368,21 @@ h1,h2,h3,.big,.dt b,.kg,.trow .strong,.vh .strong,.pcbig,.mini b,.count b{font-f
 .toast.act button{color:var(--sun);font-weight:800;font-size:15px}
 .buy{font-size:12.5px;font-weight:700;color:var(--blue);margin-top:4px}
 .toast{bottom:calc(150px + var(--safe-b))}
+/* 2.3 · Datos familiares */
+.hero2 .idb{position:absolute;right:60px;top:12px;z-index:2;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.22);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.idb svg{width:21px;height:21px;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.idb i{position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#FF4D5E;box-shadow:0 0 0 2px #fff}
+.back{color:var(--blue);font-weight:700;font-size:15px;padding:2px 0 4px}
+.fam{padding:14px}
+.famh{display:flex;align-items:center;gap:12px}
+.famh .lbl{margin:0}
+.av{flex:none;width:44px;height:44px;border-radius:14px;background:var(--sky);display:grid;place-items:center;font-size:24px}
+.dni{display:flex;align-items:center;gap:10px;width:100%;margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--sky);text-align:left}
+.dni span{flex:none}
+.dni b{flex:1;font-size:18px;font-weight:800;letter-spacing:.5px;font-variant-numeric:tabular-nums;font-family:ui-monospace,'SF Mono',Menlo,monospace}
+.dni i{font-style:normal;color:var(--blue);font-weight:700;font-size:13px}
+.dni.sub b{font-size:15px}
+.cad{margin-top:8px;font-size:13.5px;font-weight:800;padding:6px 10px;border-radius:10px;display:inline-block}
+.cad.ok{background:#DDF5EA;color:var(--ok)} .cad.warn{background:#FFF3C4;color:#8A6400} .cad.bad{background:#FCE6EA;color:var(--bad)}
+.fam .row2{margin-top:10px}
+.fam > .mut.sm{margin-top:6px}

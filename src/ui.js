@@ -107,6 +107,7 @@
     phone: '<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
     pin: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
     plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+    id: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.6-1.6 1.6-2.3 3-2.3s2.4.7 3 2.3M14 10h4M14 13.5h3"/></svg>',
     gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4 5.3 5.3"/></svg>',
     web: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>',
     check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
@@ -156,6 +157,7 @@
     var h = '<div class="home"><section class="hero2' + (img ? ' has' : '') + '"' + (img ? ' style="background-image:url(' + img + ')"' : '') + '>' +
       (img ? '' : '<div class="hph">' + DINO + '<button class="addph" data-act="photo">Poner una foto de ' + esc(p.nombre || 'Noah') + '</button></div>') +
       '<button class="gear" data-act="settings" aria-label="Ajustes">' + ICON.gear + '</button>' +
+      '<button class="idb" data-act="familia" aria-label="Datos familiares">' + ICON.id + (famAlert() ? '<i></i>' : '') + '</button>' +
       '<div class="hcap"><p class="hi">' + greet() + '</p><h1>' + esc(p.nombre || 'Noah') + '</h1><p class="age">' + esc(ageText() || 'Pon su fecha de nacimiento en Ajustes') + '</p></div></section>';
     if (!S.recs.length) return h + '<div class="card hi"><h3>Empieza aquí</h3><p class="mut">Pega el texto de importación y aparecerán los datos de Noah.</p><div class="row2"><button class="btn" data-act="import">Importar datos</button></div></div></div>';
     if (next) {
@@ -369,6 +371,73 @@
       list.map(function (r) { return '<button data-act="undoTodo" data-id="' + r.id + '"><span>' + esc(r.d.texto) + '</span><small>' + (r.d.hechoEn ? fd(r.d.hechoEn.slice(0, 10)) : '') + '</small><b>Recuperar</b></button>'; }).join('') + '</div></div>');
   }
 
+  /* ---------- DATOS FAMILIARES: DNI, caducidad y documento de cada uno (todo en vuestro Drive) ---------- */
+  var ROLES = [['noah', 'Noah', '👶'], ['padre', 'Papá', '👨'], ['madre', 'Mamá', '👩']];
+  function persona(rol) { return live('persona').filter(function (r) { return r.d.rol === rol; }).sort(function (a, b) { return (a.mod || a.creado) < (b.mod || b.creado) ? -1 : 1; }).pop(); }
+  function cadInfo(f) {
+    if (!f) return null; var n = days(today(), f);
+    if (n < 0) return { cls: 'bad', txt: 'Caducado desde el ' + fd(f) };
+    if (n <= 90) return { cls: 'warn', txt: 'Caduca en ' + plural(n, 'día', 'días') + ' (' + fd(f) + ')' };
+    return { cls: 'ok', txt: 'Vigente hasta el ' + fd(f) };
+  }
+  function famAlert() { return ROLES.some(function (x) { var p = persona(x[0]), c = p && cadInfo(p.d.caducidad); return c && c.cls !== 'ok'; }); }
+  function vFamilia() {
+    var h = '<header class="top"><div><button class="back" data-act="go" data-v="home">‹ Inicio</button><h1>Datos familiares</h1><p>DNI y papeles de los tres, siempre a mano</p></div></header><div class="stack">';
+    ROLES.forEach(function (x) {
+      var p = persona(x[0]), d = p ? p.d : {}, c = cadInfo(d.caducidad), doc = d.doc;
+      var name = d.nombre || (x[0] === 'noah' ? (perfil().nombre || 'Noah') : x[1]);
+      h += '<div class="card fam"><div class="famh"><span class="av">' + x[2] + '</span><div class="lm"><p class="lbl">' + x[1] + '</p><p class="ttl">' + esc(name) + '</p></div><button class="btn sm ghost" data-act="famEdit" data-r="' + x[0] + '">' + (p ? 'Editar' : 'Rellenar') + '</button></div>';
+      if (d.dni) h += '<button class="dni" data-act="copy" data-v="' + esc(d.dni) + '"><span class="mut sm">DNI / NIE</span><b>' + esc(d.dni) + '</b><i>Copiar</i></button>';
+      if (c) h += '<p class="cad ' + c.cls + '">' + c.txt + '</p>';
+      if (d.notas) h += '<p class="note">' + esc(d.notas) + '</p>';
+      h += '<div class="row2">' + (doc ? '<button class="btn sm" data-act="docGet" data-r="' + x[0] + '">⬇︎ Descargar ' + (/pdf/.test(doc.mime) ? 'PDF' : 'foto') + '</button><button class="btn sm ghost" data-act="docUp" data-r="' + x[0] + '">Cambiar</button>'
+        : '<button class="btn sm ghost" data-act="docUp" data-r="' + x[0] + '">⬆︎ Subir DNI (PDF o foto)</button>') + '</div>' +
+        (doc ? '<p class="mut sm">' + esc(doc.nombre) + ' · ' + Math.round(doc.size / 1024) + ' KB · subido por ' + esc(doc.autor || '—') + '</p>' : '') + '</div>';
+    });
+    return h + '<p class="foot">Todo esto se guarda solo en vuestro Google Drive (el archivo «Noah APP · datos»), nunca en la web. Lo veis Sara y tú.</p></div>';
+  }
+  function famForm(rol) {
+    var x = ROLES.find(function (r) { return r[0] === rol; }), p = persona(rol), d = p ? p.d : {};
+    form(x[1], fld('text', 'nombre', 'Nombre y apellidos', d.nombre || (rol === 'noah' ? perfil().nombre || 'Noah' : '')) + '<div class="two">' + fld('text', 'dni', 'DNI / NIE', d.dni, { ph: '12345678A' }) + fld('date', 'caducidad', 'Caduca el', d.caducidad) + '</div>' +
+      fld('area', 'notas', 'Notas (opcional)', d.notas, { rows: 2, ph: 'Pasaporte, otros datos…' }), p || null, function (o) {
+      delete o._all; o.dni = (o.dni || '').toUpperCase().replace(/\s+/g, '');
+      save(Object.assign({}, p || { tipo: 'persona', fecha: today() }, { d: Object.assign({}, d, o, { rol: rol }) }), '¡Apuntao!');
+    }, { noDelete: true });
+  }
+  var docIn = document.createElement('input'); docIn.type = 'file'; docIn.accept = 'application/pdf,image/*'; docIn.hidden = true; document.body.appendChild(docIn);
+  var docRol = '';
+  docIn.addEventListener('change', function () {
+    var f = docIn.files && docIn.files[0]; docIn.value = ''; if (!f) return;
+    if (f.size > 4 * 1024 * 1024) return toast('Ese archivo pesa demasiado (máximo 4 MB)');
+    if (navigator.onLine === false) return toast('Hace falta conexión para subir el documento');
+    var fr = new FileReader();
+    fr.onload = function () {
+      var b64 = String(fr.result).split(',')[1] || '', p = persona(docRol), old = p && p.d.doc;
+      toast('Subiendo ' + f.name + '…');
+      API.saveDoc(b64).then(function (ref) {
+        var doc = { tab: ref.tab, sheetId: ref.sheetId, nombre: f.name, mime: f.type || 'application/pdf', size: f.size, autor: (S.me && S.me.name) || '', fecha: today() };
+        save(Object.assign({}, p || { tipo: 'persona', fecha: today() }, { d: Object.assign({}, p ? p.d : {}, { rol: docRol, doc: doc }) }), 'Documento guardado');
+        if (old && old.sheetId != null) API.deleteDoc(old.sheetId);
+      }).catch(function (e) { if (e.auth) return reauth(); toast('No se ha podido subir: ' + e.message); });
+    };
+    fr.readAsDataURL(f);
+  });
+  function docGet(rol) {
+    var p = persona(rol), doc = p && p.d.doc; if (!doc) return;
+    toast('Descargando…');
+    API.readDoc(doc.tab).then(function (b64) {
+      if (!b64) throw new Error('El documento está vacío');
+      var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      var file = new File([u], doc.nombre || ('DNI ' + rol + '.pdf'), { type: doc.mime }), url = URL.createObjectURL(file);
+      var canShare = navigator.canShare && navigator.canShare({ files: [file] });
+      openSheet('<div class="sheetf"><h2>' + esc(doc.nombre) + '</h2><p class="mut sm">Listo. ¿Qué quieres hacer?</p><div class="actions col">' +
+        (canShare ? '<button class="btn" id="dshare">Guardar en Archivos o enviar</button>' : '') +
+        '<a class="btn ' + (canShare ? 'ghost' : '') + '" href="' + url + '" target="_blank" rel="noopener" download="' + esc(doc.nombre) + '">Abrir</a></div></div>');
+      var b = document.getElementById('dshare');
+      if (b) b.onclick = function () { navigator.share({ files: [file], title: doc.nombre }).catch(function () {}); };
+    }).catch(function (e) { if (e.auth) return reauth(); toast('No se ha podido descargar: ' + e.message); });
+  }
+
   /* ---------- formularios ---------- */
   function fld(type, name, label, val, extra) {
     extra = extra || {};
@@ -466,7 +535,7 @@
     openSheet('<div class="sheetf"><h2>Ajustes</h2><p class="mut">Has entrado como <b>' + esc(S.me ? S.me.email : '') + '</b></p>' +
       '<div class="box"><h3>Compartir con tu pareja</h3><p class="mut sm">Escribe su Gmail. Le llegará un correo; después abre la app, entra con ese correo y pulsa «Me han invitado».</p>' +
       '<form id="shf" class="inl"><input name="email" type="email" placeholder="correo@gmail.com" required><button class="btn sm">Invitar</button></form><div id="people" class="mut sm"></div></div>' +
-      '<div class="actions col"><button class="btn ghost" data-act="photo">' + (foto() ? 'Cambiar la foto' : 'Poner una foto') + '</button><button class="btn ghost" data-act="perfil">Datos de nacimiento</button><button class="btn ghost" data-act="import">Importar datos</button><button class="btn ghost" data-act="reload">Actualizar datos</button><button class="btn ghost danger" data-act="logout">Cerrar sesión</button></div>' +
+      '<div class="actions col"><button class="btn ghost" data-act="familia">🪪 Datos familiares</button><button class="btn ghost" data-act="photo">' + (foto() ? 'Cambiar la foto' : 'Poner una foto') + '</button><button class="btn ghost" data-act="perfil">Datos de nacimiento</button><button class="btn ghost" data-act="import">Importar datos</button><button class="btn ghost" data-act="reload">Actualizar datos</button><button class="btn ghost danger" data-act="logout">Cerrar sesión</button></div>' +
       '<p class="ver">Noah APP 🦖 · versión ' + esc(root.APP_VERSION) + '</p></div>');
     var f = $('#shf');
     f.onsubmit = function (e) {
@@ -538,6 +607,11 @@
     addCons: function () { consForm(); }, editCons: function (d) { consForm(byId(d.id)); },
     vacGroup: function (d) { vacGroupSheet(d.k); }, markVac: function (d) { vacForm(d.k); },
     addVacExtra: function () { vacForm(''); }, editVac: function (d) { var r = byId(d.id); vacForm(r.d.grupo, r); },
+    familia: function () { ACT.go({ v: 'familia' }); },
+    famEdit: function (d) { famForm(d.r); },
+    docUp: function (d) { docRol = d.r; docIn.click(); },
+    docGet: function (d) { docGet(d.r); },
+    copy: function (d) { (navigator.clipboard ? navigator.clipboard.writeText(d.v) : Promise.reject()).then(function () { toast('Copiado: ' + d.v); }).catch(function () { toast(d.v); }); },
     addPend: function () { diarioForm(null, 'pendiente'); }, addCompra: function () { diarioForm(null, 'compra'); }, newD: function (d) { diarioForm(null, d.t); },
     doneTodo: function (d, el) { markDone(d.id, el); }, doneList: function (d) { doneSheet(d.k); },
     undoTodo: function (d, el) { var r = byId(d.id); if (!r) return; el.remove(); save(Object.assign({}, r, { d: Object.assign({}, r.d, { hecho: false, hechoEn: '' }) }), '«' + r.d.texto + '» ha vuelto a la lista'); },
@@ -584,7 +658,7 @@
   });
 
   /* ---------- render ---------- */
-  var VIEWS = { home: vHome, citas: vCitas, peso: vPeso, vacunas: vVacunas, pendientes: vPend, comprar: vComprar };
+  var VIEWS = { familia: vFamilia, home: vHome, citas: vCitas, peso: vPeso, vacunas: vVacunas, pendientes: vPend, comprar: vComprar };
   function render() {
     if (!S.ready) return;
     app.innerHTML = '<button id="sync" class="sync" data-act="sync" hidden></button>' + VIEWS[S.view]();

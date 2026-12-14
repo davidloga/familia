@@ -142,6 +142,22 @@
       var msg = 'Te invito a Noah APP 🦖. Abre ' + appUrl() + ' en el iPhone, entra con este correo y pulsa "Me han invitado".';
       return api(DRIVE + '/' + fileId() + '/permissions?sendNotificationEmail=true&emailMessage=' + q(msg), { method: 'POST', json: { role: 'writer', type: 'user', emailAddress: email } });
     },
+    /* documentos (PDF o foto del DNI): se guardan troceados en una pestaña oculta del mismo archivo,
+       así los dos podéis descargarlos sin compartir nada más */
+    saveDoc: function (b64) {
+      var id = fileId(), title = 'doc_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), N = 45000, parts = [];
+      for (var i = 0; i < b64.length; i += N) parts.push([b64.slice(i, i + N)]);
+      return api(SHEETS + id + ':batchUpdate', { method: 'POST', json: { requests: [{ addSheet: { properties: { title: title, hidden: true, gridProperties: { rowCount: parts.length + 5, columnCount: 1 } } } }] } }).then(function (r) {
+        var sid = r.replies[0].addSheet.properties.sheetId;
+        return api(SHEETS + id + '/values/' + q(title + '!A1:A' + parts.length) + '?valueInputOption=RAW', { method: 'PUT', json: { values: parts } }).then(function () { return { tab: title, sheetId: sid }; });
+      });
+    },
+    readDoc: function (tab) {
+      return api(SHEETS + fileId() + '/values/' + q(tab + '!A1:A5000')).then(function (r) { return (r.values || []).map(function (x) { return x[0] || ''; }).join(''); });
+    },
+    deleteDoc: function (sheetId) {
+      return api(SHEETS + fileId() + ':batchUpdate', { method: 'POST', json: { requests: [{ deleteSheet: { sheetId: sheetId } }] } }).catch(function () {});
+    },
     people: function () {
       return api(DRIVE + '/' + fileId() + '/permissions?fields=' + q('permissions(emailAddress,displayName,role)')).then(function (r) { return r.permissions || []; });
     }
